@@ -13,19 +13,31 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-#
+# -kernel "$ANDROID_PRODUCT_OUT/kernel" \
+# -device loader,file="$ANDROID_PRODUCT_OUT/kernel",addr=0x41000000 \
+# -append "console=ttyAMA0 earlyprintk=ttyAMA0 androidboot.hardware=qemu androidboot.boot_devices=a003c00.virtio_mmio loglevel=9" \
+
+flash_bin=/opt/cca/linaro-eac5/trusted-firmware-a/flash.bin
+QEMU_BIN=/opt/cca/linaro-eac5/qemu/build/qemu-system-aarch64
+# QEMU_BIN=/opt/cca/linaro-clean/qemu/build/qemu-system-aarch64
+QEMU_BIN=/opt/cca/linaro/qemu/build/qemu-system-aarch64
+
+
+
+ANDROID_PRODUCT_OUT=/opt/cca/android/aosp/out/target/product/fvpbase
+ANDROID_PRODUCT_OUT2=/home/ubuntu/cca/android/aosp/out/target/product/fvpbase
 
 "$QEMU_BIN" \
   -kernel "$ANDROID_PRODUCT_OUT/kernel" \
   -initrd "$ANDROID_PRODUCT_OUT/combined-ramdisk.img" \
-  -machine virt,mte=on \
-  -cpu max \
-  -drive "driver=raw,file=$ANDROID_PRODUCT_OUT/system-qemu.img,if=none,id=system" \
+  -machine virt,virtualization=on,secure=on,gic-version=3,acpi=off,mte=off \
+  -cpu max,x-rme=on \
+  -drive "driver=raw,file=$ANDROID_PRODUCT_OUT2/system-qemu.img,if=none,id=system" \
   -device virtio-blk-device,drive=system \
   -drive "driver=raw,file=$ANDROID_PRODUCT_OUT/userdata.img,if=none,id=userdata" \
   -device virtio-blk-device,drive=userdata \
-  -append "console=ttyAMA0 earlyprintk=ttyAMA0 androidboot.hardware=qemu androidboot.boot_devices=a003e00.virtio_mmio loglevel=9" \
-  -m 4096 \
+  -append "console=ttyAMA0 earlyprintk=ttyAMA0 androidboot.hardware=qemu androidboot.boot_devices=a003e00.virtio_mmio kvm-arm.mode=nested loglevel=9" \
+  -m 8192 \
   -no-reboot \
   -nic user,model=virtio-net-pci-non-transitional,hostfwd=tcp:127.0.0.1:5555-172.20.51.1:5555,host=172.20.51.254,net=172.20.51.0/24,dhcpstart=172.20.51.1 \
   -device virtio-gpu-pci \
@@ -34,5 +46,121 @@
   -device qemu-xhci \
   -device usb-kbd \
   -device usb-mouse \
-  -serial mon:stdio \
+  -serial telnet:localhost:4321,server,nowait \
+  -bios "$flash_bin" \
+  -d unimp,guest_errors -D "$ANDROID_PRODUCT_OUT/qemu.log" \
+  -device virtio-9p-device,fsdev=shr0,mount_tag=shr0 \
+  -fsdev local,security_model=none,path=/,id=shr0 -s -S
   "$@"
+
+
+# mark version
+# Before trying out RME changes:
+# "$QEMU_BIN" \
+#   -kernel "$ANDROID_PRODUCT_OUT/kernel" \
+#   -initrd "$ANDROID_PRODUCT_OUT/combined-ramdisk.img" \
+#   -machine virt,virtualization=on,secure=on,gic-version=3,acpi=off \
+#   -cpu max,sve=off,sme=off,x-rme=on \
+#   -drive "driver=raw,file=$ANDROID_PRODUCT_OUT/system-qemu.img,if=none,id=system" \
+#   -device virtio-blk-device,drive=system \
+#   -drive "driver=raw,file=$ANDROID_PRODUCT_OUT/userdata.img,if=none,id=userdata" \
+#   -device virtio-blk-device,drive=userdata \
+#   -append "console=ttyAMA0 earlyprintk=ttyAMA0 androidboot.hardware=qemu androidboot.boot_devices=a003e00.virtio_mmio loglevel=9" \
+#   -m 8192 \
+#   -no-reboot \
+#   -nic user,model=virtio-net-pci-non-transitional,hostfwd=tcp:127.0.0.1:5555-172.20.51.1:5555,host=172.20.51.254,net=172.20.51.0/24,dhcpstart=172.20.51.1 \
+#   -device virtio-gpu-pci \
+#   -smp 8 \
+#   -usb \
+#   -device qemu-xhci \
+#   -device usb-kbd \
+#   -device usb-mouse \
+#   -serial telnet:localhost:4321,server,nowait \
+#   -bios "$ANDROID_PRODUCT_OUT/flashNEW2.bin" \
+#   -d unimp,guest_errors -D "$ANDROID_PRODUCT_OUT/qemu.log" \
+#   -device virtio-9p-device,fsdev=shr0,mount_tag=shr0 \
+#   -fsdev local,security_model=none,path=/home/ubuntu/share,id=shr0 -s -S
+#   "$@"
+
+# Record/replay: not working
+# "$QEMU_BIN" \
+#   -icount shift=auto,rr=record,rrfile=replay.bin \
+#   -kernel "$ANDROID_PRODUCT_OUT/kernel" \
+#   -initrd "$ANDROID_PRODUCT_OUT/combined-ramdisk.img" \
+#   -machine virt,virtualization=on,secure=on,gic-version=3,acpi=off \
+#   -cpu max,sve=off,sme=off,x-rme=on \
+#   -drive "driver=raw,file=$ANDROID_PRODUCT_OUT/system-qemu.img,snapshot=on,if=none,id=system-direct" \
+#   -drive "driver=blkreplay,if=none,image=system-direct,id=system" \
+#   -device virtio-blk-device,drive=system \
+#   -drive "driver=raw,file=$ANDROID_PRODUCT_OUT/userdata.img,snapshot=on,if=none,id=userdata-direct" \
+#   -drive "driver=blkreplay,if=none,image=userdata-direct,id=userdata" \
+#   -device virtio-blk-device,drive=userdata \
+#   -append "console=ttyAMA0 earlyprintk=ttyAMA0 androidboot.hardware=qemu androidboot.boot_devices=a003e00.virtio_mmio loglevel=9 " \
+#   -m 8192 \
+#   -no-reboot \
+#   -nic user,model=virtio-net-pci-non-transitional,hostfwd=tcp:127.0.0.1:5555-172.20.51.1:5555,host=172.20.51.254,net=172.20.51.0/24,dhcpstart=172.20.51.1 \
+#   -device virtio-gpu-pci \
+#   -usb \
+#   -device qemu-xhci \
+#   -device usb-kbd \
+#   -device usb-mouse \
+#   -serial mon:stdio \
+#   -bios "$ANDROID_PRODUCT_OUT/flashNEW.bin" \
+#   -d unimp,guest_errors -D "$ANDROID_PRODUCT_OUT/qemu.log" \
+#   "$@"
+
+
+
+# Execution with Linaro CCA
+# "$QEMU_BIN" \
+#   -kernel "$ANDROID_PRODUCT_OUT/kernel" \
+#   -initrd "$ANDROID_PRODUCT_OUT/combined-ramdisk.img" \
+#   -machine virt,virtualization=on,secure=on,gic-version=3,acpi=off \
+#   -cpu max,sve=off,sme=off,x-rme=on \
+#   -drive "driver=raw,file=$ANDROID_PRODUCT_OUT/system-qemu.img,if=none,id=system" \
+#   -device virtio-blk-device,drive=system \
+#   -drive "driver=raw,file=$ANDROID_PRODUCT_OUT/userdata.img,if=none,id=userdata" \
+#   -device virtio-blk-device,drive=userdata \
+#   -append "console=ttyAMA0 earlyprintk=ttyAMA0 androidboot.hardware=qemu androidboot.boot_devices=a003e00.virtio_mmio loglevel=9" \
+#   -m 8192 \
+#   -no-reboot \
+#   -nic user,model=virtio-net-pci-non-transitional,hostfwd=tcp:127.0.0.1:5555-172.20.51.1:5555,host=172.20.51.254,net=172.20.51.0/24,dhcpstart=172.20.51.1 \
+#   -device virtio-gpu-pci \
+#   -smp 8 \
+#   -usb \
+#   -device qemu-xhci \
+#   -device usb-kbd \
+#   -device usb-mouse \
+#   -serial mon:stdio \
+#   -bios "$ANDROID_PRODUCT_OUT/flashNEW.bin" \
+#   -d unimp,guest_errors -D "$ANDROID_PRODUCT_OUT/qemu.log" \
+#   -device virtio-9p-device,fsdev=shr0,mount_tag=shr0 \
+#   -fsdev local,security_model=none,path=/home/ubuntu/share,id=shr0
+#   "$@"
+
+
+
+# Rather original version
+# "$QEMU_BIN" \
+#   -kernel "$ANDROID_PRODUCT_OUT/kernel" \
+#   -initrd "$ANDROID_PRODUCT_OUT/combined-ramdisk.img" \
+#   -machine virt,secure=on,rmm=on,virtualization=on,gic-version=3 \
+#   -cpu max,lpa2=off,sve=off,sme=off \
+#   -drive "driver=raw,file=$ANDROID_PRODUCT_OUT/system-qemu.img,if=none,id=system" \
+#   -device virtio-blk-device,drive=system \
+#   -drive "driver=raw,file=$ANDROID_PRODUCT_OUT/userdata.img,if=none,id=userdata" \
+#   -device virtio-blk-device,drive=userdata \
+#   -append "console=ttyAMA0 earlyprintk=ttyAMA0 androidboot.hardware=qemu androidboot.boot_devices=a003e00.virtio_mmio loglevel=9" \
+#   -m 4096 \
+#   -no-reboot \
+#   -nic user,model=virtio-net-pci-non-transitional,hostfwd=tcp:127.0.0.1:5555-172.20.51.1:5555,host=172.20.51.254,net=172.20.51.0/24,dhcpstart=172.20.51.1 \
+#   -device virtio-gpu-pci \
+#   -smp 8 \
+#   -usb \
+#   -device qemu-xhci \
+#   -device usb-kbd \
+#   -device usb-mouse \
+#   -serial mon:stdio \
+#   -bios "$ANDROID_PRODUCT_OUT/flash.bin" \
+#   -d unimp,guest_errors -D "$ANDROID_PRODUCT_OUT/qemu.log" \
+#   "$@"

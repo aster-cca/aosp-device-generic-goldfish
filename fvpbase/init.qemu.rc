@@ -5,3 +5,8 @@ on early-init
     setprop ro.hardware.gralloc minigbm
     setprop ro.hardware.hwcomposer drm_minigbm
     setprop ro.sf.lcd_density 150
+
+
+on boot
+    setprop ro.boot.hypervisor.protected_vm.supported 1
+    setprop ro.boot.hypervisor.vm.supported 1

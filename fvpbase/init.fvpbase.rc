@@ -1,2 +1,7 @@
 on fs
     mount_all /vendor/etc/fstab.fvpbase
+
+
+on boot
+    setprop ro.boot.hypervisor.protected_vm.supported 1
+    setprop ro.boot.hypervisor.vm.supported 1

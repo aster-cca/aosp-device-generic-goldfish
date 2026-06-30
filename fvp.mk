@@ -19,6 +19,13 @@ PRODUCT_USE_DYNAMIC_PARTITIONS := true
 PRODUCT_FULL_TREBLE_OVERRIDE := true
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
 
+TARGET_NO_BOOTLOADER := false
+# FIXME: Copying the QEMU bootloader for now, but this should be updated..
+BOARD_PREBUILT_BOOTLOADER := \
+    device/google/cuttlefish_prebuilts/bootloader/crosvm_locked_aarch64/u-boot.bin
+
+
+
 #
 # All components inherited here go to system image
 #
@@ -41,6 +48,10 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_product.mk)
 #
 $(call inherit-product, $(SRC_TARGET_DIR)/product/media_vendor.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
+
+# Add Virtualization
+$(call inherit-product, packages/modules/Virtualization/apex/product_packages.mk)
+
 
 PRODUCT_SOONG_NAMESPACES += device/generic/goldfish
 
